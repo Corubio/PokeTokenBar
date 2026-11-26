@@ -6,7 +6,7 @@ import Foundation
 /// Membership is derived purely from the National Dex number — Gen 1 = 1–151, Gen 2 = 152–251,
 /// Gen 3 = 252–386, Gen 4 = 387–493, Gen 5 = 494–649 — so no PokéAPI call is needed to place a species.
 enum PokedexRegion: String, CaseIterable, Codable, Sendable, Identifiable {
-    case kanto, johto, hoenn, sinnoh, unova
+    case kanto, johto, hoenn, sinnoh, unova, kalos, alola, galar, paldea
 
     var id: String { rawValue }
 
@@ -18,6 +18,10 @@ enum PokedexRegion: String, CaseIterable, Codable, Sendable, Identifiable {
         case .hoenn: return 252...386
         case .sinnoh: return 387...493
         case .unova: return 494...649
+        case .kalos: return 650...721
+        case .alola: return 722...809
+        case .galar: return 810...905
+        case .paldea: return 906...1025
         }
     }
 
@@ -30,7 +34,7 @@ enum PokedexRegion: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 
     /// The full Gen 1–5 National Dex.
-    static let nationalRange = 1...649
+    static let nationalRange = 1...1025
     static var nationalTotal: Int { nationalRange.count }
 }
 

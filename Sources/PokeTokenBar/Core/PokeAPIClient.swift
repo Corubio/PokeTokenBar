@@ -127,7 +127,7 @@ actor PokeAPIClient: PokeProviding, PokemonDetailProviding {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PokeTokenBar")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("base-index.json")
+        return dir.appendingPathComponent("base-index-\(PokemonAssets.animatedSpeciesIDs.upperBound).json")
     }()
     private struct BaseIndexSnapshot: Codable { let fetchedAt: Date; let entries: [BaseSpecies] }
     private struct GraphQLBaseResponse: Decodable {
