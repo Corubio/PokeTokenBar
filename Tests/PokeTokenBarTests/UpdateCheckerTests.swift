@@ -144,6 +144,21 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertNil(UpdateChecker.normalizedReleaseVersion("v1234567890.0.0"), "component would overflow comparisons")
     }
 
+    func testForkTagsCompareByUpstreamVersionThenRevision() {
+        XCTAssertEqual(UpdateChecker.normalizedReleaseVersion("v2.5.7-gen9.1"), "2.5.7.1")
+        XCTAssertEqual(UpdateChecker.normalizedReleaseVersion("v2.5.8-gen9.01"), "2.5.8.1")
+        XCTAssertNil(UpdateChecker.normalizedReleaseVersion("v2.5.7-gen9."))
+        XCTAssertNil(UpdateChecker.normalizedReleaseVersion("v2.5-gen9.1"))
+        XCTAssertNil(UpdateChecker.normalizedReleaseVersion("v2.5.7-gen9.1.2"))
+        XCTAssertTrue(UpdateChecker.isNewer("2.5.7.2", than: "2.5.7.1"))
+        XCTAssertTrue(UpdateChecker.isNewer("2.5.8.1", than: "2.5.7.9"))
+        XCTAssertFalse(UpdateChecker.isNewer("2.5.7.1", than: "2.5.7.1"))
+    }
+
+    func testTheForkOffersItsOwnReleases() {
+        XCTAssertEqual(UpdateChecker.releaseRepo, "Corubio/PokeTokenBar")
+    }
+
     /// With no early stamp, overlapping popover opens would each hit GitHub. One fetch at a time.
     @MainActor
     func testOverlappingChecksShareOneFetch() async {

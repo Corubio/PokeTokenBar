@@ -1,0 +1,81 @@
+name: Gen 6-9
+
+on:
+  push:
+    branches: [gen6-9]
+    tags: ['v*-gen9.*']
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: gen9-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift --version
+      - run: swift build
+      - run: ./scripts/test-gate.sh
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the tag matches the bundle version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          expected="${tag/-gen9./.}"
+          grep -q "^VERSION=\"$expected\"$" scripts/build-app.sh || { echo "build-app.sh VERSION is not $expected" >&2; exit 1; }
+      - name: Build the universal app
+        run: ./scripts/build-app.sh
+      - name: Zip and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="PokeTokenBar-${GITHUB_REF_NAME}.zip"
+          ditto -c -k --keepParent build/PokeTokenBar.app "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" \
+            --title "PokeTokenBar $GITHUB_REF_NAME (Kalos → Paldea)" \
+            --notes-file FORK.md
+
+  upstream:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: gen6-9
+          fetch-depth: 0
+      - name: Rebase the patch onto a new upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git remote add upstream https://github.com/chattymin/PokeTokenBar.git
+          git fetch --quiet --tags upstream
+          latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -Ev -- '-' | head -1)"
+          if git merge-base --is-ancestor "$latest" HEAD; then echo "gen6-9 already sits on $latest"; exit 0; fi
+          title="Upstream $latest: rebase gen6-9"
+          if gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number' | grep -q .; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          base="$(git merge-base HEAD upstream/main)"
+          if git rebase --onto "$latest" "$base"; then
+            git push --force origin "HEAD:refs/heads/rebase/$latest"
+            body="The patch rebased cleanly onto $latest: branch rebase/$latest. Bump VERSION in scripts/build-app.sh, check CI, move gen6-9 there and tag ${latest}-gen9.1."
+          else
+            git rebase --abort
+            body="The patch does not rebase cleanly onto $latest. Resolve it by hand: git rebase --onto $latest $base gen6-9."
+          fi
+          gh issue create --title "$title" --body "$body"

@@ -37,6 +37,8 @@ final class UpdateChecker {
     private var checkInFlight = false
 
     static let skippedVersionKey = "skippedUpdateVersion"
+    static let releaseRepo = "Corubio/PokeTokenBar"
+    nonisolated static let forkTagSuffix = "-gen9."
 
     init(currentVersion: String? = nil, clock: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard,
          fetchLatest: (() async -> LatestRelease?)? = nil) {
@@ -44,7 +46,7 @@ final class UpdateChecker {
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
         self.clock = clock
         self.defaults = defaults
-        self.fetchLatest = fetchLatest ?? { await Self.liveLatestRelease(repo: "chattymin/PokeTokenBar") }
+        self.fetchLatest = fetchLatest ?? { await Self.liveLatestRelease(repo: Self.releaseRepo) }
     }
 
     var settingsNotice: SettingsNotice {
@@ -85,8 +87,13 @@ final class UpdateChecker {
     nonisolated static func normalizedReleaseVersion(_ tag: String) -> String? {
         var version = Substring(tag.trimmingCharacters(in: .whitespacesAndNewlines))
         if version.first == "v" || version.first == "V" { version = version.dropFirst() }
-        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3,
+        var forkRevision: Substring?
+        if let suffix = version.range(of: Self.forkTagSuffix) {
+            forkRevision = version[suffix.upperBound...]
+            version = version[..<suffix.lowerBound]
+        }
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false) + (forkRevision.map { [$0] } ?? [])
+        guard parts.count == (forkRevision == nil ? 3 : 4),
               parts.allSatisfy({ part in
                   !part.isEmpty && part.count <= 9 && part.allSatisfy { $0.isASCII && $0.isNumber }
               }) else { return nil }
@@ -149,15 +156,9 @@ final class UpdateChecker {
         Task { @MainActor in
             // brew cask 설치본이면 분리(detached) 스크립트가 앱 종료 후 tap 갱신→업그레이드→재오픈.
             // 그 외(brew 미설치/비-cask 설치)면 릴리스 페이지를 연다.
-            let brew = await Task.detached { Self.brewCaskPath() }.value
-            if let brew {
-                Self.launchDetachedUpgrade(brew: brew)
-                NSApp.terminate(nil)
-            } else {
-                isUpdating = false
-                AppLog.write("update: brew cask 아님/brew 미설치 → 릴리스 페이지 열기")
-                if let u = URL(string: update.url) { NSWorkspace.shared.open(u) }
-            }
+            isUpdating = false
+            AppLog.write("update: fork release → opening the release page")
+            if let u = URL(string: update.url) { NSWorkspace.shared.open(u) }
         }
     }
 
