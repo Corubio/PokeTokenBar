@@ -53,6 +53,19 @@ actor SpriteStore {
         let file = directory.appendingPathComponent("\(key).\(ext)")
         if let d = try? Data(contentsOf: file) { remember(key, d); return d }
         if confirmedMissing.contains(key) { return nil }
+        if animated, form == nil, LateGenerationSprites.strip(speciesID: speciesID) != nil {
+            switch await LateGenerationSprites.download(speciesID: speciesID, shiny: shiny, back: back) {
+            case .gif(let d):
+                try? d.write(to: file, options: .atomic)
+                remember(key, d)
+                return d
+            case .missing:
+                confirmedMissing.insert(key)
+                return nil
+            case .failed:
+                return nil
+            }
+        }
         let url = Self.spriteURL(speciesID: speciesID, animated: animated, shiny: shiny, form: form, back: back)
         guard let (d, resp) = try? await URLSession.shared.data(from: url) else { return nil }
         let status = (resp as? HTTPURLResponse)?.statusCode
