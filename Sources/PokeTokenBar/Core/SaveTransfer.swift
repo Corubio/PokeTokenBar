@@ -188,6 +188,7 @@ enum SaveTransfer {
             s.dex[index].chainOrder = deduped(s.dex[index].chainOrder)
             s.dex[index].profile?.sanitize()
         }
+        s = GraduateEvolution.evolved(s)
         s.reconcileRepresentativeSelection()
         return s
     }
